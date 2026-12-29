@@ -1,0 +1,15 @@
+#pragma once
+
+#include <cstdint>
+
+#include "exqudens/embedded/nucleo/h7a3ziq/bsp/export.hpp"
+#include "exqudens/embedded/nucleo/h7a3ziq/bsp/Error.hpp"
+
+namespace exqudens::embedded::nucleo::h7a3ziq::bsp {
+
+    enum class EXQUDENS_EMBEDDED_NUCLEO_H7A3ZIQ_BSP_EXPORT Error::Mpu: uint32_t {
+        NONE = static_cast<uint32_t>(Error::Code::MPU_BASE),
+        MAX
+    };
+
+} // namespace exqudens::embedded::nucleo::h7a3ziq::bsp

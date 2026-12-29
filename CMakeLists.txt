@@ -1,0 +1,873 @@
+message(STATUS "CMAKE_COMMAND: '${CMAKE_COMMAND}'")
+message(STATUS "CMAKE_VERSION: '${CMAKE_VERSION}'")
+cmake_minimum_required(VERSION "3.25" FATAL_ERROR)
+
+set(CMAKE_UTIL_FILE "" CACHE STRING "...")
+set(USE_CONAN "1" CACHE BOOL "...")
+
+message(STATUS "USE_CONAN: '${USE_CONAN}'")
+
+string(REPLACE "." ";" PRESET_NAME_ELEMENTS "${PRESET_NAME}")
+if("${USE_CONAN}")
+    if("windows" IN_LIST "PRESET_NAME_ELEMENTS")
+        find_program(CONAN_COMMAND NAMES "conan.exe" PATHS ENV CONAN_PATH ENV PATH REQUIRED NO_DEFAULT_PATH)
+    else()
+        find_program(CONAN_COMMAND NAMES "conan" PATHS ENV CONAN_PATH ENV PATH REQUIRED NO_DEFAULT_PATH)
+    endif()
+    message(STATUS "CONAN_COMMAND: '${CONAN_COMMAND}'")
+    set(CONAN_USER "exqudens" CACHE STRING "...")
+    set(CONAN_CHANNEL "development" CACHE STRING "...")
+    message(STATUS "CONAN_USER: '${CONAN_USER}'")
+    message(STATUS "CONAN_CHANNEL: '${CONAN_CHANNEL}'")
+endif()
+
+if("${CMAKE_UTIL_FILE}" STREQUAL "")
+    if("$ENV{CMAKE_UTIL_FILE}" STREQUAL "")
+        if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/build/dependencies/direct_deploy/exqudens-cmake/cmake/util.cmake")
+            if("${USE_CONAN}")
+                #[[execute_process(
+                    COMMAND "${CONAN_COMMAND}" "user" "$ENV{CONAN_LOGIN_USERNAME}" "-r" "artifactory" "-p"
+                    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+                    COMMAND_ECHO "STDOUT"
+                    ENCODING "UTF-8"
+                    COMMAND_ERROR_IS_FATAL "ANY"
+                )]]
+                execute_process(
+                    COMMAND "${CONAN_COMMAND}" "install"
+                            "--envs-generation" "false"
+                            "--tool-requires=exqudens-cmake/0.0.1@${CONAN_USER}/${CONAN_CHANNEL}"
+                            "--deployer" "direct_deploy"
+                            "--deployer-folder" "${CMAKE_SOURCE_DIR}/build/dependencies"
+                    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+                    COMMAND_ECHO "STDOUT"
+                    ENCODING "UTF-8"
+                    COMMAND_ERROR_IS_FATAL "ANY"
+                )
+                set(CMAKE_UTIL_FILE "${CMAKE_CURRENT_SOURCE_DIR}/build/dependencies/direct_deploy/exqudens-cmake/cmake/util.cmake" CACHE STRING "..." FORCE)
+            else()
+                message(FATAL_ERROR "Unable to resolve CMAKE_UTIL_FILE: '${CMAKE_UTIL_FILE}'")
+            endif()
+        else()
+            set(CMAKE_UTIL_FILE "${CMAKE_CURRENT_SOURCE_DIR}/build/dependencies/direct_deploy/exqudens-cmake/cmake/util.cmake" CACHE STRING "..." FORCE)
+        endif()
+    else()
+        set(CMAKE_UTIL_FILE "$ENV{CMAKE_UTIL_FILE}" CACHE STRING "..." FORCE)
+    endif()
+endif()
+message(STATUS "CMAKE_UTIL_FILE: '${CMAKE_UTIL_FILE}'")
+
+include("${CMAKE_UTIL_FILE}")
+
+if("msvc-x64-x64" IN_LIST "PRESET_NAME_ELEMENTS")
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/build/msvc-x64-x64-toolchain.cmake")
+        set_msvc_toolchain(TOOLCHAIN_CONTENT
+            PROCESSOR "x86_64"
+            OS "${CMAKE_HOST_SYSTEM_NAME}"
+            VERSION "17"
+            HOST "x64"
+            TARGET "x64"
+            OUTPUT_FILE "${CMAKE_CURRENT_SOURCE_DIR}/build/msvc-x64-x64-toolchain.cmake"
+        )
+    endif()
+elseif("gcc" IN_LIST PRESET_NAME_ELEMENTS)
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/build/gcc-toolchain.cmake")
+        find_file(COMPILER_FILE NAMES "gcc" PATHS ENV GCC_PATH ENV PATH REQUIRED NO_DEFAULT_PATH)
+        set_gnu_toolchain(TOOLCHAIN_CONTENT
+            PROCESSOR "x86_64"
+            OS "${CMAKE_HOST_SYSTEM_NAME}"
+            PATH "${COMPILER_FILE}"
+            OUTPUT_FILE "${CMAKE_CURRENT_SOURCE_DIR}/build/gcc-toolchain.cmake"
+        )
+    endif()
+elseif("clang" IN_LIST "PRESET_NAME_ELEMENTS")
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/build/clang-toolchain.cmake")
+        find_file(COMPILER_FILE NAMES "clang.exe" "clang" PATHS ENV CLANG_PATH ENV PATH REQUIRED NO_DEFAULT_PATH)
+        set_clang_toolchain(TOOLCHAIN_CONTENT
+            PROCESSOR "x86_64"
+            OS "${CMAKE_HOST_SYSTEM_NAME}"
+            PATH "${COMPILER_FILE}"
+            OUTPUT_FILE "${CMAKE_CURRENT_SOURCE_DIR}/build/clang-toolchain.cmake"
+        )
+    endif()
+elseif("gcc-arm" IN_LIST "PRESET_NAME_ELEMENTS")
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/build/gcc-arm-toolchain.cmake")
+        find_file(COMPILER_FILE NAMES "arm-none-eabi-gcc.exe" "arm-none-eabi-gcc" PATHS ENV GCC_ARM_PATH ENV PATH REQUIRED NO_DEFAULT_PATH)
+        set_gnu_toolchain(TOOLCHAIN_CONTENT
+            PROCESSOR "armv7"
+            OS "Generic"
+            PATH "${COMPILER_FILE}"
+            TRY_COMPILE_TARGET_TYPE "STATIC_LIBRARY"
+            OUTPUT_FILE "${CMAKE_CURRENT_SOURCE_DIR}/build/gcc-arm-toolchain.cmake"
+        )
+    endif()
+elseif("clang-gcc-arm" IN_LIST "PRESET_NAME_ELEMENTS")
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/build/clang-gcc-arm-toolchain.cmake")
+        find_file(COMPILER_FILE NAMES "clang.exe" "clang" PATHS ENV CLANG_PATH ENV PATH REQUIRED NO_DEFAULT_PATH)
+        find_file(BACK_COMPILER_FILE NAMES "arm-none-eabi-gcc.exe" "arm-none-eabi-gcc" PATHS ENV GCC_ARM_PATH ENV PATH REQUIRED NO_DEFAULT_PATH)
+        set_clang_toolchain(TOOLCHAIN_CONTENT
+            PROCESSOR "armv7"
+            OS "Generic"
+            PATH "${COMPILER_FILE}"
+            BACK_PATH "${BACK_COMPILER_FILE}"
+            TARGET "arm-none-eabi"
+            TRY_COMPILE_TARGET_TYPE "STATIC_LIBRARY"
+            OUTPUT_FILE "${CMAKE_CURRENT_SOURCE_DIR}/build/clang-gcc-arm-toolchain.cmake"
+        )
+    endif()
+endif()
+message(STATUS "CMAKE_TOOLCHAIN_FILE: '${CMAKE_TOOLCHAIN_FILE}'")
+
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/name-version.txt" INFO)
+string(REPLACE ":" ";" INFO_LIST "${INFO}")
+list(GET INFO_LIST 0 RAW_NAME)
+list(GET INFO_LIST 1 RAW_VERSION)
+string(STRIP "${RAW_NAME}" NAME)
+string(STRIP "${RAW_VERSION}" VERSION)
+project("${NAME}" VERSION "${VERSION}" LANGUAGES "NONE")
+
+message(STATUS "project: '${PROJECT_NAME}-${PROJECT_VERSION}'")
+
+enable_language("C")
+enable_language("CXX")
+if("gcc-arm" IN_LIST "PRESET_NAME_ELEMENTS" OR "clang-gcc-arm" IN_LIST "PRESET_NAME_ELEMENTS" OR "iar-arm" IN_LIST "PRESET_NAME_ELEMENTS")
+    enable_language("ASM")
+endif()
+include("GenerateExportHeader")
+include("CMakePackageConfigHelpers")
+enable_testing()
+#include("GoogleTest")
+
+message(STATUS "CMAKE_C_COMPILER: '${CMAKE_C_COMPILER}'")
+message(STATUS "CMAKE_CXX_COMPILER: '${CMAKE_CXX_COMPILER}'")
+
+if("${CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT}")
+    set(CMAKE_INSTALL_PREFIX "${PROJECT_BINARY_DIR}/cmake-install" CACHE PATH "..." FORCE)
+endif()
+message(STATUS "CMAKE_INSTALL_PREFIX: '${CMAKE_INSTALL_PREFIX}'")
+
+set(CMAKE_VERBOSE_MAKEFILE "1" CACHE BOOL "" FORCE)
+message(STATUS "CMAKE_VERBOSE_MAKEFILE: '${CMAKE_VERBOSE_MAKEFILE}'")
+
+set(CMAKE_EXPORT_COMPILE_COMMANDS "1" CACHE BOOL "" FORCE)
+message(STATUS "CMAKE_EXPORT_COMPILE_COMMANDS: '${CMAKE_EXPORT_COMPILE_COMMANDS}'")
+
+set(STM_CUBE_ENABLED "0" CACHE BOOL "...")
+message(STATUS "STM_CUBE_ENABLED: '${STM_CUBE_ENABLED}'")
+
+set(STM_CUBE_ONLY "0" CACHE BOOL "...")
+message(STATUS "STM_CUBE_ONLY: '${STM_CUBE_ONLY}'")
+
+set(SKIP_TEST "0" CACHE BOOL "...")
+message(STATUS "SKIP_TEST: '${SKIP_TEST}'")
+
+set(IDE_TARGET_DEPENDS_ON "${PROJECT_NAME}")
+message(STATUS "IDE_TARGET_DEPENDS_ON: '${IDE_TARGET_DEPENDS_ON}'")
+
+cmake_path(RELATIVE_PATH "PROJECT_BINARY_DIR" BASE_DIRECTORY "${PROJECT_SOURCE_DIR}" OUTPUT_VARIABLE "PROJECT_BINARY_DIR_REL")
+cmake_path(CONVERT "$ENV{PATH}" TO_CMAKE_PATH_LIST "ENV_PATH" NORMALIZE)
+set(CMAKE_OBJECT_PATH_MAX "1000")
+set(CMAKE_SHARED_LIBRARY_PREFIX "")
+set(CMAKE_SHARED_MODULE_PREFIX "")
+set(CMAKE_STATIC_LIBRARY_PREFIX "")
+set(CMAKE_IMPORT_LIBRARY_PREFIX "")
+set(CMAKE_STAGING_PREFIX "")
+set(CMAKE_FIND_LIBRARY_PREFIXES "" "lib")
+set(CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH "0")
+set(CMAKE_FIND_USE_CMAKE_SYSTEM_PATH "0")
+set(CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH "1")
+set(CMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY "0")
+set(CMAKE_FIND_USE_PACKAGE_REGISTRY "0")
+set(CMAKE_FIND_USE_PACKAGE_ROOT_PATH "0")
+set(CMAKE_FIND_USE_CMAKE_PATH "1")
+set(CMAKE_FIND_PACKAGE_PREFER_CONFIG "0")
+set(CMAKE_BUILD_RPATH "\$ORIGIN")
+set(CMAKE_INSTALL_RPATH "\$ORIGIN")
+set(CMAKE_SKIP_BUILD_RPATH "1")
+set(CMAKE_BUILD_RPATH_USE_ORIGIN "1")
+set(CMAKE_BUILD_WITH_INSTALL_RPATH "1")
+set(CMAKE_INSTALL_RPATH_USE_LINK_PATH "0")
+set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS "0")
+set(CMAKE_CXX_VISIBILITY_PRESET "hidden") # "default" or "hidden"
+set(CMAKE_VISIBILITY_INLINES_HIDDEN "1")
+if("gcc-arm" IN_LIST "PRESET_NAME_ELEMENTS" OR "clang-gcc-arm" IN_LIST "PRESET_NAME_ELEMENTS")
+    set(CMAKE_C_STANDARD "11")
+    set(CMAKE_C_STANDARD_REQUIRED "1")
+    set(CMAKE_C_EXTENSIONS "1")
+
+    set(CMAKE_CXX_STANDARD "17")
+    set(CMAKE_CXX_STANDARD_REQUIRED "1")
+    set(CMAKE_CXX_EXTENSIONS "1")
+
+    set(CMAKE_EXECUTABLE_SUFFIX_ASM ".elf")
+    set(CMAKE_EXECUTABLE_SUFFIX_C ".elf")
+    set(CMAKE_EXECUTABLE_SUFFIX_CXX ".elf")
+
+    # MCU specific flags
+    string(JOIN " " TARGET_FLAGS
+        "-mcpu=cortex-m7"
+        "-mfpu=fpv5-d16"
+        "-mfloat-abi=hard"
+    )
+
+    string(JOIN " " CMAKE_C_FLAGS
+        "${CMAKE_C_FLAGS}"
+        "${TARGET_FLAGS}"
+    )
+    string(JOIN " " CMAKE_ASM_FLAGS
+        "${CMAKE_C_FLAGS}"
+        "-x"
+        "assembler-with-cpp"
+        "-MMD"
+        "-MP"
+    )
+    string(JOIN " " CMAKE_C_FLAGS
+        "${CMAKE_C_FLAGS}"
+        "-Wall"
+        "-fdata-sections"
+        "-ffunction-sections"
+        "-fstack-usage"
+        # The cyclomatic-complexity parameter must be defined for the Cyclomatic complexity feature in STM32CubeIDE to work.
+        # However, most GCC toolchains do not support this option, which causes a compilation error; for this reason, the feature is disabled by default.
+        #"-fcyclomatic-complexity"
+    )
+    string(JOIN " " CMAKE_CXX_FLAGS
+        "${CMAKE_C_FLAGS}"
+        "-fno-rtti"
+        "-fno-exceptions"
+        "-fno-threadsafe-statics"
+    )
+
+    string(JOIN " " CMAKE_C_FLAGS_DEBUG "-O0" "-g3")
+    string(JOIN " " CMAKE_C_FLAGS_RELEASE "-Os" "-g0")
+    string(JOIN " " CMAKE_CXX_FLAGS_DEBUG "-O0" "-g3")
+    string(JOIN " " CMAKE_CXX_FLAGS_RELEASE "-Os" "-g0")
+
+    #[[string(JOIN " " CMAKE_EXE_LINKER_FLAGS
+        "${TARGET_FLAGS}"
+        "-T"
+        "\"${CMAKE_SOURCE_DIR}/STM32H7A3XX_FLASH.ld\""
+        "--specs=nano.specs"
+        "-Wl,-Map=${CMAKE_PROJECT_NAME}.map"
+        "-Wl,--gc-sections"
+        "-Wl,--print-memory-usage"
+    )]]
+
+    #set(TOOLCHAIN_LINK_LIBRARIES "m")
+    if("clang-gcc-arm" IN_LIST "PRESET_NAME_ELEMENTS")
+        string(JOIN " " COVERAGE_FLAGS
+            "-fprofile-instr-generate"
+            "-fcoverage-mapping"
+            "-fcoverage-mcdc"
+            "-O0"
+        )
+
+        string(JOIN " " CMAKE_C_FLAGS_DEBUG "${COVERAGE_FLAGS}")
+        string(JOIN " " CMAKE_CXX_FLAGS_DEBUG "${COVERAGE_FLAGS}")
+
+        find_program(LLVM_PROFDATA_COMMAND NAMES "llvm-profdata.exe" "llvm-profdata" PATHS ENV CLANG_PATH ENV PATH REQUIRED NO_DEFAULT_PATH)
+        find_program(LLVM_COV_COMMAND NAMES "llvm-cov.exe" "llvm-cov" PATHS ENV CLANG_PATH ENV PATH REQUIRED NO_DEFAULT_PATH)
+    endif()
+elseif("clang" IN_LIST "PRESET_NAME_ELEMENTS")
+    set(CMAKE_C_STANDARD "11")
+    set(CMAKE_C_STANDARD_REQUIRED "1")
+    set(CMAKE_C_EXTENSIONS "0")
+
+    set(CMAKE_CXX_STANDARD "17")
+    set(CMAKE_CXX_STANDARD_REQUIRED "1")
+    set(CMAKE_CXX_EXTENSIONS "0")
+
+    string(JOIN " " COVERAGE_FLAGS
+        "-fprofile-instr-generate"
+        "-fcoverage-mapping"
+        "-fcoverage-mcdc"
+        "-O0"
+    )
+
+    string(JOIN " " CMAKE_C_FLAGS_DEBUG "${COVERAGE_FLAGS}")
+    string(JOIN " " CMAKE_CXX_FLAGS_DEBUG "${COVERAGE_FLAGS}")
+
+    find_program(LLVM_PROFDATA_COMMAND NAMES "llvm-profdata.exe" "llvm-profdata" PATHS ENV CLANG_PATH ENV PATH REQUIRED NO_DEFAULT_PATH)
+    find_program(LLVM_COV_COMMAND NAMES "llvm-cov.exe" "llvm-cov" PATHS ENV CLANG_PATH ENV PATH REQUIRED NO_DEFAULT_PATH)
+else()
+    set(CMAKE_C_STANDARD "11")
+    set(CMAKE_C_STANDARD_REQUIRED "1")
+    set(CMAKE_C_EXTENSIONS "0")
+
+    set(CMAKE_CXX_STANDARD "17")
+    set(CMAKE_CXX_STANDARD_REQUIRED "1")
+    set(CMAKE_CXX_EXTENSIONS "0")
+endif()
+
+if("msvc-x64-x64" IN_LIST "PRESET_NAME_ELEMENTS" OR "msvc-x64-x64" IN_LIST "PRESET_NAME_ELEMENTS")
+    #set(CMAKE_CXX_STANDARD_LIBRARIES "${CMAKE_CXX_STANDARD_LIBRARIES} Ws2_32.lib")
+    separate_arguments(CMAKE_CXX_FLAGS NATIVE_COMMAND "${CMAKE_CXX_FLAGS}")
+    if(NOT "/EHa" IN_LIST CMAKE_CXX_FLAGS AND "/EHsc" IN_LIST CMAKE_CXX_FLAGS)
+        list(REMOVE_ITEM CMAKE_CXX_FLAGS "/EHsc")
+        list(APPEND CMAKE_CXX_FLAGS "/EHa")
+    endif()
+    string(JOIN " " CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
+    set(CMAKE_RC_FLAGS "${CMAKE_RC_FLAGS} -D_WINDOWS")
+    foreach(v IN LISTS "CMAKE_C_STANDARD_INCLUDE_DIRECTORIES")
+        cmake_path(NATIVE_PATH "v" NORMALIZE "vn")
+        set(CMAKE_RC_FLAGS "${CMAKE_RC_FLAGS} -I \"${vn}\"")
+    endforeach()
+endif()
+
+if("${USE_CONAN}")
+    set(CONAN_INSTALL_PREFIX "${PROJECT_BINARY_DIR}/conan-install")
+
+    file(MAKE_DIRECTORY "${CONAN_INSTALL_PREFIX}/bin")
+    file(MAKE_DIRECTORY "${CONAN_INSTALL_PREFIX}/lib")
+
+    file(MAKE_DIRECTORY "${CONAN_INSTALL_PREFIX}/test/bin")
+    file(MAKE_DIRECTORY "${CONAN_INSTALL_PREFIX}/test/lib")
+
+    set_conan_architecture(CONAN_ARCH "${CMAKE_SYSTEM_PROCESSOR}")
+    set_conan_os(CONAN_OS "${CMAKE_SYSTEM_NAME}")
+    set_conan_compiler(CONAN_COMPILER "${CMAKE_CXX_COMPILER_ID}")
+    set_conan_compiler_version(CONAN_COMPILER_VERSION "${CMAKE_CXX_COMPILER_ID}" "${CMAKE_CXX_COMPILER_VERSION}" MAX_ELEMENTS "1")
+    set_conan_compiler_runtime(CONAN_COMPILER_RUNTIME "${CMAKE_MSVC_RUNTIME_LIBRARY}")
+    set_conan_compiler_runtime_type(CONAN_COMPILER_RUNTIME_TYPE "${CMAKE_MSVC_RUNTIME_LIBRARY}")
+
+    set_python_boolean(CONAN_INTERFACE_ONLY "${INTERFACE_ONLY}")
+    set_python_boolean(CONAN_BUILD_SHARED_LIBS "${BUILD_SHARED_LIBS}")
+
+    set_conan_settings(CONAN_SETTINGS
+        "arch=${CONAN_ARCH}"
+        "os=${CONAN_OS}"
+        "compiler=${CONAN_COMPILER}"
+        "compiler.version=${CONAN_COMPILER_VERSION}"
+        "compiler.cstd=${CMAKE_C_STANDARD}"
+        "compiler.cppstd=${CMAKE_CXX_STANDARD}"
+        "compiler.runtime=${CONAN_COMPILER_RUNTIME}"
+        "compiler.runtime_type=${CONAN_COMPILER_RUNTIME_TYPE}"
+        "compiler.libcxx=${CONAN_COMPILER_LIBCXX}"
+        "build_type=${CMAKE_BUILD_TYPE}"
+    )
+    set_conan_options(CONAN_OPTIONS
+        "&:shared=${CONAN_BUILD_SHARED_LIBS}"
+        "*:shared=${CONAN_BUILD_SHARED_LIBS}"
+    )
+    if(NOT "${SKIP_TEST}" AND EXISTS "${PROJECT_SOURCE_DIR}/test-conanfile.py")
+        if("${CONAN_OS}" STREQUAL "Windows" AND "clang" IN_LIST "PRESET_NAME_ELEMENTS")
+            list(APPEND "CONAN_SETTINGS"
+                "--settings" "gtest/*:compiler=msvc"
+                "--settings" "gtest/*:compiler.version=194"
+                "--settings" "gtest/*:compiler.runtime=${CONAN_COMPILER_RUNTIME}"
+                "--settings" "gtest/*:compiler.runtime_type=${CONAN_COMPILER_RUNTIME_TYPE}"
+                "--settings" "gtest/*:compiler.cppstd=20"
+
+                "--settings" "exqudens-cpp-usb/*:compiler=msvc"
+                "--settings" "exqudens-cpp-usb/*:compiler.version=194"
+                "--settings" "exqudens-cpp-usb/*:compiler.runtime=${CONAN_COMPILER_RUNTIME}"
+                "--settings" "exqudens-cpp-usb/*:compiler.runtime_type=${CONAN_COMPILER_RUNTIME_TYPE}"
+                "--settings" "exqudens-cpp-usb/*:compiler.cppstd=20"
+
+                "--settings" "libusb/*:compiler=msvc"
+                "--settings" "libusb/*:compiler.version=194"
+                "--settings" "libusb/*:compiler.runtime=${CONAN_COMPILER_RUNTIME}"
+                "--settings" "libusb/*:compiler.runtime_type=${CONAN_COMPILER_RUNTIME_TYPE}"
+                "--settings" "libusb/*:compiler.cppstd=20"
+            )
+        endif()
+        if(NOT EXISTS "${CONAN_INSTALL_PREFIX}/test/conan-packages.cmake")
+            #[[execute_process(
+                COMMAND "${CONAN_COMMAND}" "user" "$ENV{CONAN_LOGIN_USERNAME}" "-r" "artifactory" "-p"
+                WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+                COMMAND_ECHO "STDOUT"
+                ENCODING "UTF-8"
+                COMMAND_ERROR_IS_FATAL "ANY"
+            )]]
+            execute_process(
+                COMMAND "${CONAN_COMMAND}" "install"
+                        "--envs-generation" "false"
+                        "--output-folder" "${CONAN_INSTALL_PREFIX}/test"
+                        "--user" "${CONAN_USER}"
+                        "--channel" "${CONAN_CHANNEL}"
+                        ${CONAN_SETTINGS}
+                        ${CONAN_OPTIONS}
+                        "${PROJECT_SOURCE_DIR}/test-conanfile.py"
+                WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+                COMMAND_ECHO "STDOUT"
+                ENCODING "UTF-8"
+                COMMAND_ERROR_IS_FATAL "ANY"
+            )
+        endif()
+        if(NOT EXISTS "${CONAN_INSTALL_PREFIX}/test/conan-packages.cmake")
+            message(FATAL_ERROR "Not exists: '${CONAN_INSTALL_PREFIX}/test/conan-packages.cmake'")
+        endif()
+        include("${CONAN_INSTALL_PREFIX}/test/conan-packages.cmake")
+        list(APPEND CMAKE_MODULE_PATH "${CONAN_INSTALL_PREFIX}/test")
+        foreach(
+            conanPackageName
+            cmakePackageName
+            cmakePackageVersion
+            cmakePackagePath
+            IN ZIP_LISTS
+            "${PROJECT_NAME}_CONAN_PACKAGE_NAMES"
+            "${PROJECT_NAME}_CMAKE_PACKAGE_NAMES"
+            "${PROJECT_NAME}_CMAKE_PACKAGE_VERSIONS"
+            "${PROJECT_NAME}_CMAKE_PACKAGE_PATHS"
+        )
+            if(
+                "" STREQUAL "${conanPackageName}"
+                OR "" STREQUAL "${cmakePackageName}"
+                OR "" STREQUAL "${cmakePackageVersion}"
+                OR "" STREQUAL "${cmakePackagePath}"
+            )
+                string(JOIN " " errorMessage
+                    "Empty value 'conanPackageName': '${conanPackageName}'"
+                    "or 'cmakePackageName': '${cmakePackageName}'"
+                    "or 'cmakePackageVersion': '${cmakePackageVersion}'"
+                    "or 'cmakePackagePath': '${cmakePackagePath}'!"
+                )
+                message(FATAL_ERROR "${errorMessage}")
+            elseif(NOT IS_DIRECTORY "${cmakePackagePath}")
+                message(FATAL_ERROR "Not is directory 'cmakePackagePath': '${cmakePackagePath}'!")
+            endif()
+
+            if("${${PROJECT_NAME}_CMAKE_PACKAGE_${cmakePackageName}_VERSION}" STREQUAL "")
+                set("${PROJECT_NAME}_CMAKE_PACKAGE_${cmakePackageName}_VERSION" "${cmakePackageVersion}")
+            endif()
+
+            if("${${PROJECT_NAME}_CMAKE_PACKAGE_${cmakePackageName}_PATH}" STREQUAL "")
+                set("${PROJECT_NAME}_CMAKE_PACKAGE_${cmakePackageName}_PATH" "${cmakePackagePath}")
+            endif()
+
+            list(APPEND "${PROJECT_NAME}_CMAKE_FIND_PACKAGE_NAMES" "${cmakePackageName}")
+            list(APPEND CMAKE_PREFIX_PATH "${cmakePackagePath}")
+        endforeach()
+    endif()
+endif()
+
+#[[if("${${PROJECT_NAME}_CMAKE_FIND_PACKAGE_NAMES}" STREQUAL "")
+    if(NOT "${SKIP_TEST}")
+        list(APPEND "${PROJECT_NAME}_CMAKE_FIND_PACKAGE_NAMES"
+            "GTest"
+            "exqudens-cpp-log"
+            "exqudens-cpp-usb"
+        )
+    endif()
+endif()]]
+message(STATUS "${PROJECT_NAME}_CMAKE_FIND_PACKAGE_NAMES:")
+foreach(cmakePackageName IN LISTS "${PROJECT_NAME}_CMAKE_FIND_PACKAGE_NAMES")
+    message(STATUS "  ${cmakePackageName}")
+endforeach()
+unset(NOT_FOUND_PACKAGE_NAMES)
+#[[foreach(cmakePackageName IN LISTS "${PROJECT_NAME}_CMAKE_FIND_PACKAGE_NAMES")
+    if("GTest" STREQUAL "${cmakePackageName}")
+        file(REMOVE "${CONAN_INSTALL_PREFIX}/test/${cmakePackageName}Config.cmake")
+        file(REMOVE "${CONAN_INSTALL_PREFIX}/test/${cmakePackageName}-config.cmake")
+        list(APPEND NOT_FOUND_PACKAGE_NAMES "${cmakePackageName}")
+        find_package("${cmakePackageName}" "${${PROJECT_NAME}_CMAKE_PACKAGE_${cmakePackageName}_VERSION}" EXACT QUIET)
+    elseif("exqudens-cpp-log" STREQUAL "${cmakePackageName}")
+        file(REMOVE "${CONAN_INSTALL_PREFIX}/test/${cmakePackageName}Config.cmake")
+        file(REMOVE "${CONAN_INSTALL_PREFIX}/test/${cmakePackageName}-config.cmake")
+        list(APPEND NOT_FOUND_PACKAGE_NAMES "${cmakePackageName}")
+        find_package("${cmakePackageName}" "${${PROJECT_NAME}_CMAKE_PACKAGE_${cmakePackageName}_VERSION}" EXACT QUIET)
+    elseif("exqudens-cpp-usb" STREQUAL "${cmakePackageName}")
+        file(REMOVE "${CONAN_INSTALL_PREFIX}/test/${cmakePackageName}Config.cmake")
+        file(REMOVE "${CONAN_INSTALL_PREFIX}/test/${cmakePackageName}-config.cmake")
+        list(APPEND NOT_FOUND_PACKAGE_NAMES "${cmakePackageName}")
+        find_package("${cmakePackageName}" "${${PROJECT_NAME}_CMAKE_PACKAGE_${cmakePackageName}_VERSION}" EXACT QUIET)
+    else()
+        message(STATUS "Ignore cmakePackageName: '${cmakePackageName}'")
+    endif()
+endforeach()]]
+set_not_found_package_names(NOT_FOUND_PACKAGE_NAMES ${NOT_FOUND_PACKAGE_NAMES})
+if(NOT "" STREQUAL "${NOT_FOUND_PACKAGE_NAMES}")
+    foreach(package IN LISTS NOT_FOUND_PACKAGE_NAMES)
+        message(SEND_ERROR "${package}_FOUND: '${${package}_FOUND}' ${package}_NOT_FOUND_MESSAGE: '${${package}_NOT_FOUND_MESSAGE}'")
+    endforeach()
+    message(FATAL_ERROR "Some package not found!")
+endif()
+
+string(REPLACE "_" "-" BASE_DIR "${PROJECT_NAME}")
+string(REPLACE "-cpp-" "-" BASE_DIR "${BASE_DIR}")
+string(REPLACE "-" "/" BASE_DIR "${BASE_DIR}")
+
+string(REPLACE "/" "_" BASE_MACRO "${BASE_DIR}")
+string(TOUPPER "${BASE_MACRO}" BASE_MACRO)
+
+set(CUBE_OUTPUT_DIR "${PROJECT_SOURCE_DIR}/src/main/c")
+set(IOC_FILE "${CUBE_OUTPUT_DIR}/st/st.ioc")
+
+message(STATUS "BASE_DIR: '${BASE_DIR}'")
+message(STATUS "BASE_MACRO: '${BASE_MACRO}'")
+message(STATUS "IOC_FILE: '${IOC_FILE}'")
+message(STATUS "CUBE_OUTPUT_DIR: '${CUBE_OUTPUT_DIR}'")
+
+if("${STM_CUBE_ENABLED}")
+    configure_file("${PROJECT_SOURCE_DIR}/src/main/resources/in/stm-cube-script.txt.in" "${PROJECT_BINARY_DIR}/stm-cube-script.txt" @ONLY NEWLINE_STYLE UNIX)
+
+    find_program(STM_CUBE_FILE NAMES "STM32CubeMX.exe" "STM32CubeMX" PATHS ENV "STM32CubeMX_PATH" ENV "PATH" REQUIRED NO_DEFAULT_PATH)
+    message(STATUS "STM_CUBE_FILE: '${STM_CUBE_FILE}'")
+
+    find_program(STM_CUBE_JAVA NAMES "java.exe" "java" PATHS "${STM_CUBE_FILE}/../jre/bin" REQUIRED NO_DEFAULT_PATH)
+    message(STATUS "STM_CUBE_JAVA: '${STM_CUBE_JAVA}'")
+
+    add_custom_target("st-cube-update"
+        COMMAND "${CMAKE_COMMAND}" "-E" "make_directory" "${CUBE_OUTPUT_DIR}/st"
+        COMMAND "${CMAKE_COMMAND}" "-E" "copy" "${PROJECT_SOURCE_DIR}/st.ioc" "${CUBE_OUTPUT_DIR}/st"
+        COMMAND "${STM_CUBE_JAVA}" "-Dfile.encoding=UTF-8" "-jar" "${STM_CUBE_FILE}" "-q" "${PROJECT_BINARY_DIR}/stm-cube-script.txt"
+        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+        USES_TERMINAL
+        VERBATIM
+    )
+    add_custom_target("st-cube-clean"
+        COMMAND "${CMAKE_COMMAND}" "-P" "src/main/resources/cmake/util.cmake" "--" "file_copy_string_replace"
+                SRC_FILE "${PROJECT_SOURCE_DIR}/src/main/c/st/Core/Src/main.c"
+                SRC_STRING "int main(void)"
+                DST_FILE "${PROJECT_SOURCE_DIR}/src/main/c/st/Core/Src/main.c"
+                DST_STRING "int32_t main_init(void)"
+        COMMAND "${CMAKE_COMMAND}" "-P" "src/main/resources/cmake/util.cmake" "--" "file_copy_string_replace"
+                SRC_FILE "${PROJECT_SOURCE_DIR}/src/main/c/st/Core/Src/main.c"
+                SRC_STRING "void SystemClock_Config(void)<<<semicolon>>>"
+                DST_FILE "${PROJECT_SOURCE_DIR}/src/main/c/st/Core/Src/main.c"
+                DST_STRING ""
+
+        COMMAND "${CMAKE_COMMAND}" "-E" "rm" "-f"
+                "${CUBE_OUTPUT_DIR}/st/Drivers/CMSIS/Device/ST/STM32H7xx/LICENSE.txt"
+                "${CUBE_OUTPUT_DIR}/st/Drivers/CMSIS/LICENSE.txt"
+                "${CUBE_OUTPUT_DIR}/st/Drivers/STM32H7xx_HAL_Driver/LICENSE.txt"
+                "${CUBE_OUTPUT_DIR}/st/Middlewares/ST/STM32_USB_Device_Library/LICENSE.txt"
+                "${CUBE_OUTPUT_DIR}/st/.mxproject"
+                "${CUBE_OUTPUT_DIR}/st/CMakeLists.txt"
+                "${CUBE_OUTPUT_DIR}/st/CMakePresets.json"
+                "${CUBE_OUTPUT_DIR}/st/st.ioc"
+                #"${CUBE_OUTPUT_DIR}/st/STM32H7A3XX_FLASH.ld"
+
+        COMMAND "${CMAKE_COMMAND}" "-E" "rm" "-rf"
+                "${CUBE_OUTPUT_DIR}/st/cmake"
+                "${CUBE_OUTPUT_DIR}/st/Drivers/CMSIS/Device/ST/STM32H7xx/Source"
+
+        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+        USES_TERMINAL
+        VERBATIM
+    )
+    add_custom_target("st-cube"
+        COMMAND "${CMAKE_COMMAND}" "--build" "${PROJECT_BINARY_DIR}" "--target" "st-cube-update"
+        COMMAND "${CMAKE_COMMAND}" "--build" "${PROJECT_BINARY_DIR}" "--target" "st-cube-clean"
+        COMMAND "${CMAKE_COMMAND}" "-E" "echo" "BUILD_SUCCESS"
+        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+        USES_TERMINAL
+        VERBATIM
+    )
+endif()
+
+if("${STM_CUBE_ONLY}")
+    return()
+endif()
+
+configure_file("${PROJECT_SOURCE_DIR}/src/main/resources/in/Version.hpp.in" "${PROJECT_BINARY_DIR}/generated/src/main/cpp/${BASE_DIR}/Version.hpp" @ONLY NEWLINE_STYLE UNIX)
+add_library("${PROJECT_NAME}")
+target_sources("${PROJECT_NAME}"
+    PUBLIC
+    FILE_SET "main_lib_cpp_headers"
+    TYPE "HEADERS"
+    BASE_DIRS "src/main/cpp"
+    FILES
+
+    "src/main/cpp/${BASE_DIR}/IProvider.hpp"
+    "src/main/cpp/${BASE_DIR}/ProviderFactory.hpp"
+    "src/main/cpp/${BASE_DIR}/Error.hpp"
+    "src/main/cpp/${BASE_DIR}/Board.hpp"
+
+    "src/main/cpp/${BASE_DIR}/system/Error.hpp"
+    "src/main/cpp/${BASE_DIR}/system/Interface.hpp"
+
+    "src/main/cpp/${BASE_DIR}/mpu/Error.hpp"
+    "src/main/cpp/${BASE_DIR}/mpu/Interface.hpp"
+
+    "src/main/cpp/${BASE_DIR}/gpio/Error.hpp"
+    "src/main/cpp/${BASE_DIR}/gpio/Interface.hpp"
+
+    "src/main/cpp/${BASE_DIR}/led/Error.hpp"
+    "src/main/cpp/${BASE_DIR}/led/Interface.hpp"
+
+    PRIVATE
+
+    "src/main/cpp/${BASE_DIR}/Provider.hpp"
+    "src/main/cpp/${BASE_DIR}/Provider.cpp"
+    "src/main/cpp/${BASE_DIR}/ProviderFactory.cpp"
+    "src/main/cpp/${BASE_DIR}/Board.cpp"
+
+    "src/main/cpp/${BASE_DIR}/system/Implementation.hpp"
+    "src/main/cpp/${BASE_DIR}/system/Implementation.cpp"
+
+    "src/main/cpp/${BASE_DIR}/mpu/Implementation.hpp"
+    "src/main/cpp/${BASE_DIR}/mpu/Implementation.cpp"
+
+    "src/main/cpp/${BASE_DIR}/gpio/Implementation.hpp"
+    "src/main/cpp/${BASE_DIR}/gpio/Implementation.cpp"
+
+    "src/main/cpp/${BASE_DIR}/led/Implementation.hpp"
+    "src/main/cpp/${BASE_DIR}/led/Implementation.cpp"
+)
+generate_export_header("${PROJECT_NAME}"
+    BASE_NAME "${BASE_MACRO}"
+    EXPORT_FILE_NAME "generated/src/main/cpp/${BASE_DIR}/export.hpp"
+)
+if(NOT "${BUILD_SHARED_LIBS}")
+    target_compile_definitions("${PROJECT_NAME}" PUBLIC
+        "${BASE_MACRO}_STATIC_DEFINE"
+    )
+endif()
+if("gcc-arm" IN_LIST "PRESET_NAME_ELEMENTS" OR "clang-gcc-arm" IN_LIST "PRESET_NAME_ELEMENTS" OR "iar-arm" IN_LIST "PRESET_NAME_ELEMENTS")
+    target_sources("${PROJECT_NAME}"
+        PUBLIC
+        FILE_SET "main_lib_c_headers"
+        TYPE "HEADERS"
+        BASE_DIRS "src/main/c"
+        FILES
+
+        "src/main/c/st/Core/Inc/stm32h7xx_it.h"
+
+        PRIVATE
+
+        "src/main/c/st/Core/Inc/gpio.h"
+        "src/main/c/st/Core/Inc/main.h"
+        "src/main/c/st/Core/Inc/stm32h7xx_hal_conf.h"
+
+        "src/main/c/st/Core/Src/gpio.c"
+        "src/main/c/st/Core/Src/main.c"
+        "src/main/c/st/Core/Src/stm32h7xx_hal_msp.c"
+        "src/main/c/st/Core/Src/system_stm32h7xx.c"
+
+        "src/main/c/st/Drivers/CMSIS/Device/ST/STM32H7xx/Include/stm32h7a3xxq.h"
+        "src/main/c/st/Drivers/CMSIS/Device/ST/STM32H7xx/Include/stm32h7xx.h"
+        "src/main/c/st/Drivers/CMSIS/Device/ST/STM32H7xx/Include/system_stm32h7xx.h"
+
+        "src/main/c/st/Drivers/CMSIS/Include/cachel1_armv7.h"
+        "src/main/c/st/Drivers/CMSIS/Include/cmsis_armcc.h"
+        "src/main/c/st/Drivers/CMSIS/Include/cmsis_armclang_ltm.h"
+        "src/main/c/st/Drivers/CMSIS/Include/cmsis_armclang.h"
+        "src/main/c/st/Drivers/CMSIS/Include/cmsis_compiler.h"
+        "src/main/c/st/Drivers/CMSIS/Include/cmsis_gcc.h"
+        "src/main/c/st/Drivers/CMSIS/Include/cmsis_iccarm.h"
+        "src/main/c/st/Drivers/CMSIS/Include/cmsis_version.h"
+        "src/main/c/st/Drivers/CMSIS/Include/core_armv8mbl.h"
+        "src/main/c/st/Drivers/CMSIS/Include/core_armv8mml.h"
+        "src/main/c/st/Drivers/CMSIS/Include/core_armv81mml.h"
+        "src/main/c/st/Drivers/CMSIS/Include/core_cm0.h"
+        "src/main/c/st/Drivers/CMSIS/Include/core_cm0plus.h"
+        "src/main/c/st/Drivers/CMSIS/Include/core_cm1.h"
+        "src/main/c/st/Drivers/CMSIS/Include/core_cm3.h"
+        "src/main/c/st/Drivers/CMSIS/Include/core_cm4.h"
+        "src/main/c/st/Drivers/CMSIS/Include/core_cm7.h"
+        "src/main/c/st/Drivers/CMSIS/Include/core_cm23.h"
+        "src/main/c/st/Drivers/CMSIS/Include/core_cm33.h"
+        "src/main/c/st/Drivers/CMSIS/Include/core_cm35p.h"
+        "src/main/c/st/Drivers/CMSIS/Include/core_cm55.h"
+        "src/main/c/st/Drivers/CMSIS/Include/core_cm85.h"
+        "src/main/c/st/Drivers/CMSIS/Include/core_sc000.h"
+        "src/main/c/st/Drivers/CMSIS/Include/core_sc300.h"
+        "src/main/c/st/Drivers/CMSIS/Include/core_starmc1.h"
+        "src/main/c/st/Drivers/CMSIS/Include/mpu_armv7.h"
+        "src/main/c/st/Drivers/CMSIS/Include/mpu_armv8.h"
+        "src/main/c/st/Drivers/CMSIS/Include/pac_armv81.h"
+        "src/main/c/st/Drivers/CMSIS/Include/pmu_armv8.h"
+        "src/main/c/st/Drivers/CMSIS/Include/tz_context.h"
+
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/Legacy/stm32_hal_legacy.h"
+
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_cortex.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_def.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_dma_ex.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_dma.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_exti.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_flash_ex.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_flash.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_gpio_ex.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_gpio.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_hsem.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_i2c_ex.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_i2c.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_mdma.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pwr_ex.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pwr.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_rcc_ex.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_rcc.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_tim_ex.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_tim.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_ll_bus.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_ll_cortex.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_ll_crs.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_ll_dma.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_ll_dmamux.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_ll_exti.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_ll_gpio.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_ll_hsem.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_ll_pwr.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_ll_rcc.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_ll_system.h"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_ll_utils.h"
+
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_cortex.c"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_dma_ex.c"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_dma.c"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_exti.c"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_flash_ex.c"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_flash.c"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_gpio.c"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_hsem.c"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_i2c_ex.c"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_i2c.c"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_mdma.c"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_pwr_ex.c"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_pwr.c"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_rcc_ex.c"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_rcc.c"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_tim_ex.c"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_tim.c"
+        "src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal.c"
+    )
+    target_include_directories("${PROJECT_NAME}" PUBLIC
+        "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src/main/c/st/Core/Inc>"
+        "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src/main/c/st/Drivers/CMSIS/Device/ST/STM32H7xx/Include>"
+        "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src/main/c/st/Drivers/CMSIS/Include>"
+        "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc/Legacy>"
+        "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src/main/c/st/Drivers/STM32H7xx_HAL_Driver/Inc>"
+    )
+    target_compile_definitions("${PROJECT_NAME}" PUBLIC
+        "USE_PWR_DIRECT_SMPS_SUPPLY"
+        "USE_HAL_DRIVER"
+        "STM32H7A3xxQ"
+    )
+    if("${CMAKE_BUILD_TYPE}" STREQUAL "Debug")
+        target_compile_definitions("${PROJECT_NAME}" PUBLIC "DEBUG")
+    endif()
+endif()
+target_include_directories("${PROJECT_NAME}" PUBLIC
+    "$<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/generated/src/main/cpp>"
+    "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src/main/cpp>"
+    "$<INSTALL_INTERFACE:include>"
+)
+set_target_properties("${PROJECT_NAME}" PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY                "${PROJECT_BINARY_DIR}/main/bin"
+    RUNTIME_OUTPUT_DIRECTORY_RELEASE        "${PROJECT_BINARY_DIR}/main/bin"
+    RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${PROJECT_BINARY_DIR}/main/bin"
+    RUNTIME_OUTPUT_DIRECTORY_MINSIZEREL     "${PROJECT_BINARY_DIR}/main/bin"
+    RUNTIME_OUTPUT_DIRECTORY_DEBUG          "${PROJECT_BINARY_DIR}/main/bin"
+
+    ARCHIVE_OUTPUT_DIRECTORY                "${PROJECT_BINARY_DIR}/main/lib"
+    ARCHIVE_OUTPUT_DIRECTORY_RELEASE        "${PROJECT_BINARY_DIR}/main/lib"
+    ARCHIVE_OUTPUT_DIRECTORY_RELWITHDEBINFO "${PROJECT_BINARY_DIR}/main/lib"
+    ARCHIVE_OUTPUT_DIRECTORY_MINSIZEREL     "${PROJECT_BINARY_DIR}/main/lib"
+    ARCHIVE_OUTPUT_DIRECTORY_DEBUG          "${PROJECT_BINARY_DIR}/main/lib"
+
+    LIBRARY_OUTPUT_DIRECTORY                "${PROJECT_BINARY_DIR}/main/lib"
+    LIBRARY_OUTPUT_DIRECTORY_RELEASE        "${PROJECT_BINARY_DIR}/main/lib"
+    LIBRARY_OUTPUT_DIRECTORY_RELWITHDEBINFO "${PROJECT_BINARY_DIR}/main/lib"
+    LIBRARY_OUTPUT_DIRECTORY_MINSIZEREL     "${PROJECT_BINARY_DIR}/main/lib"
+    LIBRARY_OUTPUT_DIRECTORY_DEBUG          "${PROJECT_BINARY_DIR}/main/lib"
+)
+
+if(NOT "${SKIP_TEST}")
+    add_library("test-lib"
+        "src/test/cpp/TestUtils.hpp"
+        "src/test/cpp/TestUtils.cpp"
+        "src/test/cpp/TestApplication.hpp"
+        "src/test/cpp/TestApplication.cpp"
+
+        "src/test/cpp/unit/LedUnitTests.hpp"
+    )
+    generate_export_header("test-lib"
+        BASE_NAME "TEST_LIB"
+        EXPORT_FILE_NAME "generated/src/test/cpp/test_lib_export.hpp"
+    )
+    if(NOT "${BUILD_SHARED_LIBS}")
+        target_compile_definitions("test-lib" PUBLIC
+            "TEST_LIB_STATIC_DEFINE"
+        )
+    endif()
+    target_include_directories("test-lib" PUBLIC
+        "$<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/generated/src/test/cpp>"
+        "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src/test/cpp>"
+        "$<INSTALL_INTERFACE:include>"
+    )
+    target_link_libraries("test-lib" PUBLIC
+        "${PROJECT_NAME}"
+    )
+    set_target_properties("test-lib" PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY                "${PROJECT_BINARY_DIR}/test/bin"
+        RUNTIME_OUTPUT_DIRECTORY_RELEASE        "${PROJECT_BINARY_DIR}/test/bin"
+        RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${PROJECT_BINARY_DIR}/test/bin"
+        RUNTIME_OUTPUT_DIRECTORY_MINSIZEREL     "${PROJECT_BINARY_DIR}/test/bin"
+        RUNTIME_OUTPUT_DIRECTORY_DEBUG          "${PROJECT_BINARY_DIR}/test/bin"
+
+        ARCHIVE_OUTPUT_DIRECTORY                "${PROJECT_BINARY_DIR}/test/lib"
+        ARCHIVE_OUTPUT_DIRECTORY_RELEASE        "${PROJECT_BINARY_DIR}/test/lib"
+        ARCHIVE_OUTPUT_DIRECTORY_RELWITHDEBINFO "${PROJECT_BINARY_DIR}/test/lib"
+        ARCHIVE_OUTPUT_DIRECTORY_MINSIZEREL     "${PROJECT_BINARY_DIR}/test/lib"
+        ARCHIVE_OUTPUT_DIRECTORY_DEBUG          "${PROJECT_BINARY_DIR}/test/lib"
+
+        LIBRARY_OUTPUT_DIRECTORY                "${PROJECT_BINARY_DIR}/test/lib"
+        LIBRARY_OUTPUT_DIRECTORY_RELEASE        "${PROJECT_BINARY_DIR}/test/lib"
+        LIBRARY_OUTPUT_DIRECTORY_RELWITHDEBINFO "${PROJECT_BINARY_DIR}/test/lib"
+        LIBRARY_OUTPUT_DIRECTORY_MINSIZEREL     "${PROJECT_BINARY_DIR}/test/lib"
+        LIBRARY_OUTPUT_DIRECTORY_DEBUG          "${PROJECT_BINARY_DIR}/test/lib"
+    )
+
+    add_executable("test-app"
+        "src/test/cpp/main.cpp"
+        "src/main/c/st/Core/Src/syscalls.c"
+        "src/main/c/st/Core/Src/sysmem.c"
+        "src/main/c/st/Core/Src/stm32h7xx_it.c"
+        "src/main/c/st/startup_stm32h7a3xxq.s"
+    )
+    target_link_libraries("test-app"
+        "test-lib"
+    )
+    if("gcc-arm" IN_LIST "PRESET_NAME_ELEMENTS" OR "clang-gcc-arm" IN_LIST "PRESET_NAME_ELEMENTS")
+        target_link_libraries("test-app"
+            "m"
+        )
+        string(JOIN " " "test-app_LINK_FLAGS"
+            "${TARGET_FLAGS}"
+            "-T"
+            "\"${PROJECT_SOURCE_DIR}/src/main/c/st/STM32H7A3XX_FLASH.ld\""
+            "--specs=nano.specs"
+            #"-Wl,--whole-archive" "${PROJECT_BINARY_DIR}/main/lib/${PROJECT_NAME}.a"
+            "-Wl,-Map=test-app.map"
+            "-Wl,--gc-sections"
+            "-Wl,--print-memory-usage"
+        )
+    endif()
+    set_target_properties("test-app" PROPERTIES
+        LINK_FLAGS "${test-app_LINK_FLAGS}"
+        ADDITIONAL_CLEAN_FILES "test-app.map"
+
+        RUNTIME_OUTPUT_DIRECTORY                "${PROJECT_BINARY_DIR}/test/bin"
+        RUNTIME_OUTPUT_DIRECTORY_RELEASE        "${PROJECT_BINARY_DIR}/test/bin"
+        RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${PROJECT_BINARY_DIR}/test/bin"
+        RUNTIME_OUTPUT_DIRECTORY_MINSIZEREL     "${PROJECT_BINARY_DIR}/test/bin"
+        RUNTIME_OUTPUT_DIRECTORY_DEBUG          "${PROJECT_BINARY_DIR}/test/bin"
+
+        ARCHIVE_OUTPUT_DIRECTORY                "${PROJECT_BINARY_DIR}/test/lib"
+        ARCHIVE_OUTPUT_DIRECTORY_RELEASE        "${PROJECT_BINARY_DIR}/test/lib"
+        ARCHIVE_OUTPUT_DIRECTORY_RELWITHDEBINFO "${PROJECT_BINARY_DIR}/test/lib"
+        ARCHIVE_OUTPUT_DIRECTORY_MINSIZEREL     "${PROJECT_BINARY_DIR}/test/lib"
+        ARCHIVE_OUTPUT_DIRECTORY_DEBUG          "${PROJECT_BINARY_DIR}/test/lib"
+
+        LIBRARY_OUTPUT_DIRECTORY                "${PROJECT_BINARY_DIR}/test/lib"
+        LIBRARY_OUTPUT_DIRECTORY_RELEASE        "${PROJECT_BINARY_DIR}/test/lib"
+        LIBRARY_OUTPUT_DIRECTORY_RELWITHDEBINFO "${PROJECT_BINARY_DIR}/test/lib"
+        LIBRARY_OUTPUT_DIRECTORY_MINSIZEREL     "${PROJECT_BINARY_DIR}/test/lib"
+        LIBRARY_OUTPUT_DIRECTORY_DEBUG          "${PROJECT_BINARY_DIR}/test/lib"
+    )
+endif()
+
+set_target_names(ALL_TARGETS "${CMAKE_CURRENT_SOURCE_DIR}")
+message(STATUS "all-targets:")
+foreach(t IN LISTS ALL_TARGETS)
+    message(STATUS "${t}")
+endforeach()
+
+set("${PROJECT_NAME}_ADDITIONAL_CLEAN_FILES"
+    "${CMAKE_INSTALL_PREFIX}"
+)
+set_directory_properties(PROPERTIES
+    ADDITIONAL_CLEAN_FILES "${${PROJECT_NAME}_ADDITIONAL_CLEAN_FILES}"
+)

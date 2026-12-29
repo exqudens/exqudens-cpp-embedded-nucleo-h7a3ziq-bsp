@@ -1,0 +1,1 @@
+exqudens-cpp-embedded-nucleo-h7a3ziq-bsp: 0.0.1
