@@ -1,7 +1,7 @@
 # exqudens-cpp-embedded-nucleo-h7a3ziq-bsp
 
 -   Uses board: `NUCLEO-H7A3ZI-Q`
--   Uses MCU: `STM32H7A3ZIT6Q`
+-   Uses MCU: `STM32H7A3ZIT6Q` (STM32CubeIDE MCU: `STM32H7A3ZITxQ`)
 -   Requires: `cmake`, `ninja`, `STM32CubeMX`
 -   Uses `stm32cubeide` version `2.3.0`
 
