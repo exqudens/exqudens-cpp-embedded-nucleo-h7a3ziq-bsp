@@ -198,6 +198,13 @@ if("gcc-arm" IN_LIST "PRESET_NAME_ELEMENTS" OR "clang-gcc-arm" IN_LIST "PRESET_N
     set(CMAKE_CXX_STANDARD_REQUIRED "1")
     set(CMAKE_CXX_EXTENSIONS "1")
 
+    set(CMAKE_LINK_LIBRARY_USING_WHOLE_ARCHIVE
+        "LINKER:--whole-archive"
+        "<LINK_ITEM>"
+        "LINKER:--no-whole-archive"
+    )
+    set(CMAKE_LINK_LIBRARY_USING_WHOLE_ARCHIVE_SUPPORTED "1")
+
     set(CMAKE_EXECUTABLE_SUFFIX_ASM ".elf")
     set(CMAKE_EXECUTABLE_SUFFIX_C ".elf")
     set(CMAKE_EXECUTABLE_SUFFIX_CXX ".elf")
@@ -296,6 +303,9 @@ else()
     set(CMAKE_CXX_STANDARD "17")
     set(CMAKE_CXX_STANDARD_REQUIRED "1")
     set(CMAKE_CXX_EXTENSIONS "0")
+
+    set(CMAKE_LINK_LIBRARY_USING_WHOLE_ARCHIVE "/WHOLEARCHIVE:<LIBRARY>")
+    set(CMAKE_LINK_LIBRARY_USING_WHOLE_ARCHIVE_SUPPORTED "1")
 endif()
 
 if("msvc-x64-x64" IN_LIST "PRESET_NAME_ELEMENTS" OR "msvc-x64-x64" IN_LIST "PRESET_NAME_ELEMENTS")
@@ -788,7 +798,7 @@ if(NOT "${SKIP_TEST}")
         "$<INSTALL_INTERFACE:include>"
     )
     target_link_libraries("test-lib" PUBLIC
-        "${PROJECT_NAME}"
+        "$<LINK_LIBRARY:WHOLE_ARCHIVE,${PROJECT_NAME}>" # "${PROJECT_NAME}"
     )
     set_target_properties("test-lib" PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY                "${PROJECT_BINARY_DIR}/test/bin"
@@ -829,7 +839,6 @@ if(NOT "${SKIP_TEST}")
             "-T"
             "\"${PROJECT_SOURCE_DIR}/src/main/c/st/STM32H7A3XX_FLASH.ld\""
             "--specs=nano.specs"
-            #"-Wl,--whole-archive" "${PROJECT_BINARY_DIR}/main/lib/${PROJECT_NAME}.a"
             "-Wl,-Map=test-app.map"
             "-Wl,--gc-sections"
             "-Wl,--print-memory-usage"
