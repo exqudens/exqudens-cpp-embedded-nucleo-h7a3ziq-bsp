@@ -9,6 +9,13 @@ namespace exqudens::embedded::nucleo::h7a3ziq::bsp {
 
     enum class EXQUDENS_EMBEDDED_NUCLEO_H7A3ZIQ_BSP_EXPORT Error::Gpio: uint32_t {
         NONE = static_cast<uint32_t>(Error::Code::GPIO_BASE),
+
+        WRITE_MODULE_NOT_INITIALIZED,
+
+        TOGGLE_MODULE_NOT_INITIALIZED,
+
+        READ_MODULE_NOT_INITIALIZED,
+
         MAX
     };
 

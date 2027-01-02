@@ -17,6 +17,12 @@ namespace exqudens::embedded::nucleo::h7a3ziq::bsp::led {
 
             Error::Led getInitStatus(bool& started, bool& finished) override;
 
+            Error::Led on(Id id) override;
+
+            Error::Led toggle(Id id) override;
+
+            Error::Led off(Id id) override;
+
             ~Implementation() override;
 
     };

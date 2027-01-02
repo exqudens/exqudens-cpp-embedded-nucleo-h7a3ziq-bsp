@@ -588,12 +588,16 @@ target_sources("${PROJECT_NAME}"
 
     "src/main/cpp/${BASE_DIR}/mpu/Error.hpp"
     "src/main/cpp/${BASE_DIR}/mpu/Interface.hpp"
+    "src/main/cpp/${BASE_DIR}/mpu/Mode.hpp"
+    "src/main/cpp/${BASE_DIR}/mpu/Region.hpp"
 
     "src/main/cpp/${BASE_DIR}/gpio/Error.hpp"
     "src/main/cpp/${BASE_DIR}/gpio/Interface.hpp"
+    "src/main/cpp/${BASE_DIR}/gpio/Id.hpp"
 
     "src/main/cpp/${BASE_DIR}/led/Error.hpp"
     "src/main/cpp/${BASE_DIR}/led/Interface.hpp"
+    "src/main/cpp/${BASE_DIR}/led/Id.hpp"
 
     PRIVATE
 
@@ -610,9 +614,13 @@ target_sources("${PROJECT_NAME}"
 
     "src/main/cpp/${BASE_DIR}/gpio/Implementation.hpp"
     "src/main/cpp/${BASE_DIR}/gpio/Implementation.cpp"
+    "src/main/cpp/${BASE_DIR}/gpio/Data.hpp"
+    "src/main/cpp/${BASE_DIR}/gpio/Constants.hpp"
 
     "src/main/cpp/${BASE_DIR}/led/Implementation.hpp"
     "src/main/cpp/${BASE_DIR}/led/Implementation.cpp"
+    "src/main/cpp/${BASE_DIR}/led/Data.hpp"
+    "src/main/cpp/${BASE_DIR}/led/Constants.hpp"
 )
 generate_export_header("${PROJECT_NAME}"
     BASE_NAME "${BASE_MACRO}"

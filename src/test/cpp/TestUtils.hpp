@@ -1,8 +1,9 @@
 #pragma once
 
+#include <cstddef>
+#include <cstdio>
 #include <optional>
 #include <array>
-#include <cstdio>
 
 #include "test_lib_export.hpp"
 

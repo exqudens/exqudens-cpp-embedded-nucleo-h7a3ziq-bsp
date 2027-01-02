@@ -26,19 +26,31 @@ namespace exqudens::embedded::nucleo::h7a3ziq::bsp {
     }
 
     system::Interface* Board::getSystem() {
-        return systemInterface;
+        if (providerInterface != nullptr) {
+            return providerInterface->getSystem();
+        }
+        return nullptr;
     }
 
     mpu::Interface* Board::getMpu() {
-        return mpuInterface;
+        if (providerInterface != nullptr) {
+            return providerInterface->getMpu();
+        }
+        return nullptr;
     }
 
     gpio::Interface* Board::getGpio() {
-        return gpioInterface;
+        if (providerInterface != nullptr) {
+            return providerInterface->getGpio();
+        }
+        return nullptr;
     }
 
     led::Interface* Board::getLed() {
-        return ledInterface;
+        if (providerInterface != nullptr) {
+            return providerInterface->getLed();
+        }
+        return nullptr;
     }
 
     Board::~Board() = default;

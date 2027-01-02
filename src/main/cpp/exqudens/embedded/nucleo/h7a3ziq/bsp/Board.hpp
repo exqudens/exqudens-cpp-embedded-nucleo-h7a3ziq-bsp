@@ -16,10 +16,6 @@ namespace exqudens::embedded::nucleo::h7a3ziq::bsp {
 
             IProvider* providerInterface = nullptr;
             bool initCalled = false;
-            system::Interface* systemInterface = nullptr;
-            mpu::Interface* mpuInterface = nullptr;
-            gpio::Interface* gpioInterface = nullptr;
-            led::Interface* ledInterface = nullptr;
 
         public:
 
@@ -77,7 +73,7 @@ namespace exqudens::embedded::nucleo::h7a3ziq::bsp {
 
         // mpu
         if constexpr (mpuInit) {
-            mpuInterface = providerInterface->getMpu();
+            mpu::Interface* mpuInterface = getMpu();
             if (mpuInterface == nullptr) {
                 return static_cast<uint32_t>(Error::Board::INIT_MPU_IS_NULL);
             }
@@ -88,7 +84,7 @@ namespace exqudens::embedded::nucleo::h7a3ziq::bsp {
         }
 
         // system
-        systemInterface = providerInterface->getSystem();
+        system::Interface* systemInterface = getSystem();
         if (systemInterface == nullptr) {
             return static_cast<uint32_t>(Error::Board::INIT_SYSTEM_IS_NULL);
         }
@@ -99,7 +95,7 @@ namespace exqudens::embedded::nucleo::h7a3ziq::bsp {
 
         // gpio
         if constexpr (gpioInit) {
-            gpioInterface = providerInterface->getGpio();
+            gpio::Interface* gpioInterface = getGpio();
             if (gpioInterface == nullptr) {
                 return static_cast<uint32_t>(Error::Board::INIT_GPIO_IS_NULL);
             }
@@ -111,7 +107,7 @@ namespace exqudens::embedded::nucleo::h7a3ziq::bsp {
 
         // led
         if constexpr (ledInit) {
-            ledInterface = providerInterface->getLed();
+            led::Interface* ledInterface = getLed();
             if (ledInterface == nullptr) {
                 return static_cast<uint32_t>(Error::Board::INIT_LED_IS_NULL);
             }
